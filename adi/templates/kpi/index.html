@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Weekly KPIs{% endblock %}
+{% block content %}
+<h1>{{ 'أداء المبيعات الأسبوعي' if lang == 'ar' else 'Weekly sales performance' }}</h1>
+<form method="get">
+  <input type="hidden" name="branch" value="{{ branch }}">
+  <label>Week of (Monday) <input required type="date" name="week" value="{{ monday }}"></label>
+  <button type="submit">View</button>
+</form>
+<p>Baseline: previous Monday–Thursday actuals ÷ 4. Totals are separated by unit.</p>
+<p><a href="{{ url_for('kpi.export',branch=branch,week=monday) }}">Download CSV</a></p>
+{% if write %}
+<details>
+<summary>Import sales CSV</summary>
+<p>UTF-8, up to 5,000 rows, columns in this order: <code>{{ columns }}</code>.</p>
+<p>Use a stable unique reference per sales row; units: kg, pcs, usd or lbp; shifts: am, pm or between.</p>
+<form action="{{ url_for('kpi.import_sales') }}" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="branch" value="{{ branch }}">
+<input type="hidden" name="week" value="{{ monday }}">
+<label>Sales CSV <input name="sales" type="file" accept=".csv,text/csv" required></label>
+<button type="submit">Import</button>
+</form>
+</details>
+<details>
+<summary>Set weekly target</summary>
+<form action="{{ url_for('kpi.target') }}" method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="branch" value="{{ branch }}">
+<input type="hidden" name="week" value="{{ monday }}">
+<label>Section <input name="section" maxlength="60" required></label>
+<label>Unit <select name="unit"><option>kg</option><option>pcs</option><option>usd</option><option>lbp</option></select></label>
+<label>Target <input name="target" type="number" min="0" step="0.0001" required></label>
+<button type="submit">Save target</button>
+</form>
+</details>
+{% endif %}
+{% if rows %}
+<div class="table-wrap"><table>
+<caption>Branch {{ branch }} · week of {{ monday }}</caption>
+<thead><tr><th>Section</th><th>Unit</th><th>Actual</th><th>Target</th><th>Mon–Thu baseline</th><th>Gap to target</th><th>Achievement %</th></tr></thead>
+<tbody>{% for r in rows + totals %}<tr>
+{% for key in ['section','unit','actual','target','mon_thu_baseline','gap','achievement'] %}
+<td>{{ r[key] if r[key] is not none else '—' }}</td>{% endfor %}
+</tr>{% endfor %}</tbody></table></div>
+{% else %}<p>No sales or targets for this week.</p>{% endif %}
+{% if split %}
+<h2>Shift and employee contribution</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Section</th><th>Unit</th><th>Shift</th><th>Employee code</th><th>Actual</th><th>Section share %</th></tr></thead>
+<tbody>{% for row in split %}<tr>{% for cell in row %}<td>{{ cell if cell is not none and cell != '' else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% block title %}Catalogue editor{% endblock %}{% block content %}
+<h1>Catalogue · {{ branch }}</h1>
+<div class="links"><a href="{{ url_for('catalogue.menu',branch_id=branch) }}">Published menu</a>
+{% if config.PUBLIC_BASE_URL %}<a href="{{ url_for('catalogue.qr',branch=branch) }}">Download menu QR</a>{% endif %}</div>
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+<div class="grid"><section><h2>Product draft</h2><form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="action" value="save">
+{% for field in fields %}<label>{{ field }} <input name="{{ field }}" value="{{ edit.get(field,'1' if field=='available' else 'USD' if field=='currency' else '') }}" {% if field=='sku' and edit %}readonly{% endif %}></label>{% endfor %}
+<button>Save draft</button></form></section>
+<section><h2>Bulk import</h2><p>UTF-8 CSV: <code>{{ fields|join(',') }}</code></p>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="action" value="import">
+<label>CSV <input name="catalogue_csv" type="file" accept=".csv,text/csv" required></label><button>Import drafts</button></form></section></div>
+<h2>Drafts and published items</h2>
+<div class="table-wrap"><table><thead><tr><th>SKU</th><th>Stage</th><th>Actions</th></tr></thead><tbody>
+{% for row in rows %}<tr><td><a href="{{ url_for('catalogue.admin',branch=branch,sku=row.sku) }}">{{ row.sku }}</a></td><td>{{ row.stage }}</td><td>
+{% if row.stage!='archived' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="sku" value="{{ row.sku }}">
+{% if can_review and row.stage in ('draft','archive_pending') %}<button name="action" value="approve">Approve</button>{% endif %}
+{% if can_review and row.stage in ('approved','archive_approved') %}<button name="action" value="publish">Publish</button>{% endif %}
+{% if row.stage not in ('archive_pending','archive_approved') %}<button name="action" value="archive">Request archive</button>{% endif %}</form>{% endif %}
+</td></tr>{% else %}<tr><td colspan="3">No records</td></tr>{% endfor %}
+</tbody></table></div>{% endblock %}

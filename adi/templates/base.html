@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}ADI Smart Management{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='site.css') }}">
+</head>
+<body><header><nav aria-label="Main">
+<a class="brand" href="{{ url_for('main.home',lang=lang) }}">ADI Smart Management</a>
+<a href="?lang={{ 'en' if lang == 'ar' else 'ar' }}">{{ 'English' if lang == 'ar' else 'العربية' }}</a>
+{% if g.user %}
+<form action="{{ url_for('main.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ 'خروج' if lang=='ar' else 'Log out' }}</button></form>
+{% else %}<a href="{{ url_for('main.login',lang=lang) }}">{{ 'دخول' if lang=='ar' else 'Staff sign in' }}</a>{% endif %}
+</nav></header><main>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+{% block content %}{% endblock %}</main></body></html>

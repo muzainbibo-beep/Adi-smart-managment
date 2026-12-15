@@ -1,0 +1,18 @@
+{% extends 'base.html' %}{% block content %}
+<h1>{{ 'إدارة الفروع' if g.user and lang=='ar' else 'Branch workspace' if g.user else 'Customer menus' }}</h1>
+{% if g.user %}
+<p>{{ g.user.username }} · {{ g.user.role }}</p>
+<div class="grid">
+{% for b in branches %}
+<section><h2>{{ b.name }}</h2>
+<div class="links">
+{% if g.user.role in ['admin','manager','supervisor'] %}<a href="/catalogue?branch={{ b.id }}&amp;lang={{ lang }}">Catalogue</a><a href="/kpi?branch={{ b.id }}&amp;lang={{ lang }}">KPIs</a>{% endif %}
+<a href="/operations?branch={{ b.id }}&amp;lang={{ lang }}">Operations</a>
+<a href="/menu/{{ b.id }}?lang={{ lang }}">Public menu</a></div>
+</section>
+{% else %}<p>No branch has been configured.</p>{% endfor %}
+</div>
+{% else %}
+<div class="links">{% for b in branches %}<a href="/menu/{{ b.id }}?lang={{ lang }}">{{ b.name }}</a>{% else %}<p>No menus have been configured.</p>{% endfor %}</div>
+{% endif %}
+{% endblock %}
