@@ -58,10 +58,23 @@ class KPIDataTest(unittest.TestCase):
         self.assertEqual(rows[0]["actual"], Decimal("0.30"))
         self.assertEqual(rows[0]["mon_thu_baseline"], Decimal("2.1250"))
         self.assertEqual(rows[0]["achievement"], Decimal("75"))
-        self.assertEqual(rows[0]["gap"], Decimal("0.10"))
+        self.assertEqual(rows[0]["gap"], Decimal("-0.10"))
         self.assertEqual([x["unit"] for x in totals], ["kg", "pcs"])
         self.assertIsNone(totals[1]["target"])
         self.assertEqual(split[0][-1], Decimal("33.33"))
+
+    def test_missing_actual_is_not_zero(self):
+        self.conn.execute("INSERT INTO kpi_targets VALUES (?,?,?,?,?)",
+                          ("one", "2026-12-14", "bakery", "kg", "1.0000"))
+        rows, totals, _ = report(self.conn, "one", date(2026, 12, 14))
+        self.assertIsNone(rows[0]["actual"])
+        self.assertIsNone(rows[0]["gap"])
+        self.assertIsNone(totals[0]["achievement"])
+        self.conn.execute("INSERT INTO kpi_sales VALUES (?,?,?,?,?,?,?,?)",
+                          ("one", "ZERO", "2026-12-14", "bakery", "kg", "0.0000", "am", ""))
+        rows, _, _ = report(self.conn, "one", date(2026, 12, 14))
+        self.assertEqual(rows[0]["actual"], Decimal("0"))
+        self.assertEqual(rows[0]["gap"], Decimal("-1"))
 
     def test_week_must_begin_on_monday(self):
         self.assertEqual(week_start("2026-12-14"), date(2026, 12, 14))
@@ -113,6 +126,6 @@ class KPIHTTPTest(unittest.TestCase):
                 "csrf_token":self.csrf(),"section":"bakery","unit":"kg","target":"3"}).status_code, 303)
         result = self.client.get("/kpi/export?branch=one&week=2026-12-14")
         self.assertEqual(result.status_code, 200)
-        self.assertIn("bakery,kg,2.2500,3.0000,,0.7500,75.00", result.get_data(as_text=True))
+        self.assertIn("bakery,kg,2.2500,3.0000,,-0.7500,75.00", result.get_data(as_text=True))
         self.assertEqual(self.client.get("/kpi/export?branch=two&week=2026-12-14").status_code, 403)
         self.assertEqual(self.client.post("/kpi/target",data={}).status_code, 400)

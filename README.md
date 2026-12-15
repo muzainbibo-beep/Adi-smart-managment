@@ -20,7 +20,7 @@ Choose separate passwords when prompted. Open http://127.0.0.1:5000. Use distinc
 
 | Screen | Pilot behavior |
 |---|---|
-| `/catalogue` | Draft, approve, publish and archive; atomic catalogue CSV import |
+| `/catalogue` | Draft, approve, publish, archive and restore prior versions as drafts; atomic catalogue CSV import |
 | `/menu/demo` | Public published snapshots only; category filter, search, Arabic product names when supplied |
 | `/kpi` | Branch sales CSV import/export, weekly targets, separate units, prior Mon–Thu baseline, shift/employee-code contribution |
 | `/operations` | Branch handover records, assignment, acknowledgement, close, search and overdue flags; generic operations record types |

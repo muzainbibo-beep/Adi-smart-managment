@@ -114,14 +114,14 @@ def report(conn, branch, monday):
     def metrics(section, unit, actual, target, historical):
         return dict(section=section, unit=unit, actual=actual, target=target,
                     mon_thu_baseline=None if historical is None else (historical / 4).quantize(QUANT, ROUND_HALF_UP),
-                    gap=None if target is None else target-actual,
-                    achievement=None if not target else (actual*100/target).quantize(Decimal("0.01"), ROUND_HALF_UP))
-    rows = [metrics(*k, current.get(k, ZERO), targets.get(k), previous.get(k))
+                    gap=None if actual is None or target is None else actual-target,
+                    achievement=None if actual is None or not target else (actual*100/target).quantize(Decimal("0.01"), ROUND_HALF_UP))
+    rows = [metrics(*k, current.get(k), targets.get(k), previous.get(k))
             for k in sorted(current.keys() | previous.keys() | targets.keys())]
     totals = []
     for unit in sorted({r["unit"] for r in rows}):
         relevant = [r for r in rows if r["unit"] == unit]
-        actual = sum((r["actual"] for r in relevant), ZERO)
+        actual = sum((r["actual"] for r in relevant), ZERO) if all(r["actual"] is not None for r in relevant) else None
         complete = all(r["target"] is not None for r in relevant)
         target = sum((r["target"] for r in relevant), ZERO) if complete else None
         totals.append(metrics("TOTAL", unit, actual, target, None))

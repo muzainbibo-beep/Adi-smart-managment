@@ -20,6 +20,13 @@ def init_schema(conn):
       stage TEXT NOT NULL CHECK(stage IN ('draft','approved','published','archive_pending','archive_approved','archived')),
       PRIMARY KEY(branch,sku)
     );
+    CREATE TABLE IF NOT EXISTS catalogue_history(
+      id INTEGER PRIMARY KEY, branch TEXT NOT NULL, sku TEXT NOT NULL,
+      snapshot TEXT NOT NULL, publisher INTEGER NOT NULL REFERENCES users(id),
+      published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(branch,sku) REFERENCES catalogue_items(branch,sku)
+    );
+    CREATE INDEX IF NOT EXISTS catalogue_history_by_product ON catalogue_history(branch,sku,id);
     """)
 
 def product(data):
@@ -78,6 +85,9 @@ def transition(conn, branch, sku, action):
         if editor==actor:
             raise ValueError("A different authorized user must publish this change.")
         stage,published=("published",row["draft"]) if stage=="approved" else ("archived",None)
+        if published is not None:
+            conn.execute("INSERT INTO catalogue_history(branch,sku,snapshot,publisher) VALUES(?,?,?,?)",
+                         (branch,sku,published,actor))
     else:
         raise ValueError("That action is not valid for the current stage.")
     conn.execute("UPDATE catalogue_items SET stage=?,published=?,editor=? WHERE branch=? AND sku=?",
@@ -128,6 +138,13 @@ def admin():
                 conn.execute("BEGIN IMMEDIATE")
                 if action=="save":
                     p=product(request.form)
+                    edit_sku=request.form.get("edit_sku")
+                    present=conn.execute("SELECT 1 FROM catalogue_items WHERE branch=? AND sku=?",
+                                         (branch,p["sku"])).fetchone()
+                    if edit_sku and (edit_sku!=p["sku"] or not present):
+                        raise ValueError("Cannot edit a different or missing SKU.")
+                    if present and not edit_sku:
+                        raise ValueError("This SKU already exists. Open it from the list to edit.")
                     save(conn,branch,p)
                     audit("catalogue.save",branch,p["sku"])
                 elif action=="import":
@@ -135,6 +152,18 @@ def admin():
                     for p in batch:
                         save(conn,branch,p)
                     audit("catalogue.import",branch,f"{len(batch)} rows")
+                elif action=="restore":
+                    if g.user["role"] not in REVIEWERS:
+                        abort(403)
+                    revision=request.form.get("revision","")
+                    if not re.fullmatch(r"[0-9]{1,18}",revision):
+                        raise ValueError("Choose a valid version.")
+                    row=conn.execute("SELECT sku,snapshot FROM catalogue_history WHERE branch=? AND id=?",
+                                     (branch,int(revision))).fetchone()
+                    if row is None:
+                        abort(404)
+                    save(conn,branch,json.loads(row["snapshot"]))
+                    audit("catalogue.restore_draft",branch,f'{row["sku"]}:{revision}')
                 elif action in ("approve","publish","archive"):
                     transition(conn,branch,request.form.get("sku",""),action)
                 else:
@@ -144,5 +173,7 @@ def admin():
             error=str(exc)
     rows=conn.execute("SELECT * FROM catalogue_items WHERE branch=? ORDER BY sku",(branch,)).fetchall()
     edit=next((json.loads(row["draft"]) for row in rows if row["sku"]==request.args.get("sku")), {})
-    return render_template("catalogue/admin.html",branch=branch,rows=rows,fields=FIELDS,edit=edit,error=error,
+    history=conn.execute("SELECT id,published_at FROM catalogue_history WHERE branch=? AND sku=? ORDER BY id DESC LIMIT 30",
+                         (branch,edit.get("sku"))).fetchall() if edit and g.user["role"] in REVIEWERS else []
+    return render_template("catalogue/admin.html",branch=branch,rows=rows,fields=FIELDS,edit=edit,error=error,history=history,
                            can_review=g.user["role"] in REVIEWERS),400 if error else 200

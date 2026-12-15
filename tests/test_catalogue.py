@@ -47,13 +47,19 @@ def test_draft_snapshot_review_and_archive(app):
     assert b"First version" in public.get("/menu/demo").data
     assert b"First version" not in public.get("/menu/demo?q=nonmatching").data
     assert "تجربة".encode() in public.get("/menu/demo?lang=ar").data
-    assert send(ed,"save",**item("Second version")).status_code==303
+    assert send(ed,"save",**item("Already exists")).status_code==400
+    assert send(ed,"save",edit_sku="X-1",**item("Second version")).status_code==303
     assert b"First version" in public.get("/menu/demo").data
     assert b"Second version" not in public.get("/menu/demo").data
     assert send(ed,"archive").status_code==303
     assert send(rev,"approve").status_code==303
     assert send(rev,"publish").status_code==303
     assert b"First version" not in public.get("/menu/demo").data
+    assert send(ed,"restore",revision="1").status_code==303
+    assert b"First version" not in public.get("/menu/demo").data
+    assert send(rev,"approve").status_code==303
+    assert send(rev,"publish").status_code==303
+    assert b"First version" in public.get("/menu/demo").data
 
 def test_invalid_import_is_atomic_and_qr_is_png(app):
     ed=app.test_client()
