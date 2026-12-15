@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block title %}Menu · {{ branch }}{% endblock %}{% block content %}
+<h1>{{ branch }} · {{ 'المنيو' if lang=='ar' else 'Menu' }}</h1>
+<form method="get"><input type="hidden" name="lang" value="{{ lang }}">
+<label>{{ 'بحث' if lang=='ar' else 'Search' }} <input name="q" maxlength="100" value="{{ q }}"></label>
+<label>{{ 'الفئة' if lang=='ar' else 'Category' }} <select name="category"><option value="">{{ 'الكل' if lang=='ar' else 'All' }}</option>
+{% for c in categories %}<option {% if c==category %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+<button>{{ 'تصفية' if lang=='ar' else 'Filter' }}</button></form>
+<div class="grid">{% for p in rows %}<section><h2>{{ p.name_ar if lang=='ar' and p.name_ar else p.name }}</h2>
+<p>{{ p.category }} · <strong>{{ p.price }} {{ p.currency }}</strong></p>
+{% if p.available=='0' %}<p>{{ 'غير متوفّر' if lang=='ar' else 'Unavailable' }}</p>{% endif %}
+</section>{% else %}<p>{{ 'لا توجد أصناف مطابقة.' if lang=='ar' else 'No matching products.' }}</p>{% endfor %}</div>
+{% endblock %}

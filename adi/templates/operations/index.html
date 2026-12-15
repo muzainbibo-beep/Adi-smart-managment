@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ 'تشغيل الفرع' if lang == 'ar' else 'Branch operations' }}{% endblock %}
+{% block content %}
+<h1>{{ 'تشغيل الفرع' if lang == 'ar' else 'Branch operations' }}</h1>
+<p>{{ branch }}</p>
+<form method="get" action="{{ url_for('operations.index') }}">
+  <input type="hidden" name="branch" value="{{ branch }}">
+  <label>{{ 'البحث' if lang == 'ar' else 'Search' }} <input name="q" value="{{ q }}" maxlength="100"></label>
+  <label>{{ 'النوع' if lang == 'ar' else 'Type' }}
+    <select name="kind"><option value="">All</option>
+      {% for key in kinds %}<option value="{{ key }}"{% if key == kind %} selected{% endif %}>{{ key|capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>{{ 'الحالة' if lang == 'ar' else 'Status' }}
+    <select name="status"><option value="">All</option>
+      {% for key in ('open','acknowledged','closed') %}<option value="{{ key }}"{% if key == status %} selected{% endif %}>{{ key|capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <button>{{ 'بحث' if lang == 'ar' else 'Find' }}</button>
+</form>
+<h2>{{ 'السجلات' if lang == 'ar' else 'Records' }}</h2>
+{% for r in records %}
+<article>
+  <h3>{{ r.title }}</h3>
+  <p>{{ r.applies_on }} · {{ r.kind|capitalize }} · {{ r.category }} · {{ r.status|capitalize }}</p>
+  {% if r.status != 'closed' and r.applies_on < today %}<p><strong>{{ 'متأخّر' if lang == 'ar' else 'Overdue' }}</strong></p>{% endif %}
+  {% if r.note %}<p>{{ r.note }}</p>{% endif %}
+  {% if r.assignee %}<p>{{ 'المسؤول' if lang == 'ar' else 'Assigned to' }}: {{ r.assignee }}</p>{% endif %}
+  {% if r.acknowledged_at %}<p>{{ 'تمّ الاستلام' if lang == 'ar' else 'Acknowledged' }}: {{ r.acknowledged_at }} UTC</p>{% endif %}
+  {% if r.status == 'open' and r.assignee_id == g.user.id %}
+    <form method="post" action="{{ url_for('operations.transition', record_id=r.id, action='acknowledge') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <button>{{ 'تأكيد الاستلام' if lang == 'ar' else 'Acknowledge receipt' }}</button>
+    </form>
+  {% endif %}
+  {% if elevated and r.status == 'open' and members %}
+    <form method="post" action="{{ url_for('operations.transition', record_id=r.id, action='assign') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <label>{{ 'المسؤول' if lang == 'ar' else 'Assign to' }} <select name="assignee_id">{% for member in members %}<option value="{{ member.id }}"{% if member.id == r.assignee_id %} selected{% endif %}>{{ member.username }}</option>{% endfor %}</select></label>
+      <button>{{ 'تعيين' if lang == 'ar' else 'Assign' }}</button>
+    </form>
+  {% endif %}
+  {% if elevated and (r.status == 'acknowledged' or (r.status == 'open' and not r.assignee_id)) %}
+    <form method="post" action="{{ url_for('operations.transition', record_id=r.id, action='close') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="branch" value="{{ branch }}">
+      <button>{{ 'إقفال' if lang == 'ar' else 'Close' }}</button>
+    </form>
+  {% endif %}
+</article>
+{% else %}<p>{{ 'ما في سجلات مطابقة.' if lang == 'ar' else 'No matching records.' }}</p>{% endfor %}
+<h2>{{ 'إضافة سجلّ' if lang == 'ar' else 'Add a record' }}</h2>
+{% for key, options in kinds.items() if elevated or key in ('handover','ticket') %}
+<details>
+  <summary>{{ key|capitalize }}</summary>
+  <form method="post" action="{{ url_for('operations.create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="branch" value="{{ branch }}"><input type="hidden" name="kind" value="{{ key }}">
+    <label>{{ 'الفئة' if lang == 'ar' else 'Category' }} <select name="category">{% for option in options %}<option>{{ option }}</option>{% endfor %}</select></label>
+    <label>{{ 'التاريخ' if lang == 'ar' else 'Date' }} <input type="date" name="applies_on" value="{{ today }}" required></label>
+    <label>{{ 'العنوان' if lang == 'ar' else 'Title' }} <input name="title" maxlength="120" required></label>
+    <label>{{ 'ملاحظات' if lang == 'ar' else 'Notes' }} <textarea name="note" maxlength="3000"></textarea></label>
+    {% if members %}
+    <label>{{ 'المسؤول' if lang == 'ar' else 'Assign to' }} <select name="assignee_id"><option value="">Unassigned</option>{% for member in members %}<option value="{{ member.id }}">{{ member.username }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button>{{ 'إضافة' if lang == 'ar' else 'Add' }}</button>
+  </form>
+</details>
+{% endfor %}
+{% endblock %}
