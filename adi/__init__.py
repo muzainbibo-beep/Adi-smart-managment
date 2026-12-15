@@ -3,10 +3,11 @@ import importlib.util
 import os
 import re
 import secrets
+import sqlite3
 import time
 from pathlib import Path
 import click
-from flask import Blueprint, Flask, abort, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, Flask, abort, g, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 from . import core
 
@@ -63,6 +64,34 @@ def logout():
     session.clear()
     return redirect(url_for("main.home"))
 
+@main.get("/install")
+def install():
+    return render_template("install.html")
+
+@main.get("/app.webmanifest")
+def manifest():
+    data={
+        "id":"/", "name":"ADI Smart Management", "short_name":"ADI Smart",
+        "description":"Branch management workspace",
+        "start_url":"/", "scope":"/", "display":"standalone",
+        "background_color":"#f6faf8", "theme_color":"#07564a",
+        "icons":[{"src":url_for("static",filename=f"app-{size}.png"),
+                  "sizes":f"{size}x{size}", "type":"image/png", "purpose":"any"} for size in (192,512)]
+    }
+    from flask import current_app
+    resp=current_app.json.response(data)
+    resp.mimetype="application/manifest+json"
+    resp.cache_control.max_age=300
+    return resp
+
+@main.get("/service-worker.js")
+def service_worker():
+    from flask import current_app
+    resp=send_from_directory(current_app.static_folder,"service-worker.js",
+                            mimetype="application/javascript",max_age=0)
+    resp.cache_control.no_cache=True
+    return resp
+
 @main.get("/health")
 def health():
     core.db().execute("SELECT 1 FROM branches")
@@ -78,6 +107,7 @@ def create_app(config=None):
       PERMANENT_SESSION_LIFETIME=8*60*60, MAX_CONTENT_LENGTH=2*1024*1024,
       MAX_FORM_MEMORY_SIZE=1024*1024,
       PUBLIC_BASE_URL=os.environ.get("ADI_PUBLIC_BASE_URL"),
+      SINGLE_OWNER=os.environ.get("ADI_SINGLE_OWNER") == "1",
     )
     if config:
         app.config.update(config)
@@ -124,6 +154,30 @@ def create_app(config=None):
             init(conn)
         conn.commit()
         click.echo("Database initialized.")
+
+    @app.cli.command("backup-db")
+    @click.argument("destination", type=click.Path(dir_okay=False, path_type=Path))
+    def backup_db(destination):
+        if not Path(app.config["DATABASE"]).is_file():
+            raise click.ClickException("Initialize the database first.")
+        destination = destination.expanduser()
+        try:
+            fd=os.open(destination, os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600)
+        except OSError as exc:
+            raise click.ClickException(f"Cannot create a new backup file: {exc.strerror}.") from exc
+        os.close(fd)
+        try:
+            backup=sqlite3.connect(destination)
+            try:
+                core.db().backup(backup)
+                if backup.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                    raise RuntimeError("Backup check failed.")
+            finally:
+                backup.close()
+        except (sqlite3.Error,RuntimeError) as exc:
+            destination.unlink(missing_ok=True)
+            raise click.ClickException("Backup failed; incomplete copy removed.") from exc
+        click.echo("Backup saved. Store it privately.")
 
     @app.cli.command("add-branch")
     @click.argument("branch_id")

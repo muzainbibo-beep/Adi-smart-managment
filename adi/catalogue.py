@@ -4,7 +4,7 @@ import json
 import re
 import sqlite3
 from decimal import Decimal
-from flask import Blueprint, abort, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, send_file, url_for
 from .core import audit, db, require_roles, scope_branch
 
 bp = Blueprint("catalogue", __name__)
@@ -75,14 +75,15 @@ def transition(conn, branch, sku, action):
         abort(404)
     actor=g.user["id"]
     stage,published,editor=row["stage"],row["published"],row["editor"]
+    owns_review=current_app.config.get("SINGLE_OWNER") and g.user["role"]=="admin"
     if action=="archive" and stage in ("draft","approved","published"):
         stage,editor="archive_pending",actor
     elif action=="approve" and stage in ("draft","archive_pending"):
-        if editor==actor:
+        if editor==actor and not owns_review:
             raise ValueError("A different authorized user must approve this change.")
         stage="approved" if stage=="draft" else "archive_approved"
     elif action=="publish" and stage in ("approved","archive_approved"):
-        if editor==actor:
+        if editor==actor and not owns_review:
             raise ValueError("A different authorized user must publish this change.")
         stage,published=("published",row["draft"]) if stage=="approved" else ("archived",None)
         if published is not None:
@@ -92,7 +93,7 @@ def transition(conn, branch, sku, action):
         raise ValueError("That action is not valid for the current stage.")
     conn.execute("UPDATE catalogue_items SET stage=?,published=?,editor=? WHERE branch=? AND sku=?",
                  (stage,published,editor,branch,sku))
-    audit("catalogue."+action,branch,sku)
+    audit("catalogue."+action+(".single_owner" if owns_review and editor==actor and action in ("approve","publish") else ""),branch,sku)
 
 @bp.get("/menu/<branch_id>")
 def menu(branch_id):

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block title %}Install · ADI Smart{% endblock %}
+{% block content %}<section class="login">
+<h1>{{ 'تثبيت التطبيق' if lang=='ar' else 'Install ADI Smart' }}</h1>
+<p>{{ 'بيشتغل من دون Business Central. سجّل المبيعات من ملف CSV وادخل التارغت والأصناف والتسليمات هون.' if lang=='ar' else 'Works without Business Central. Import sales CSVs and manage targets, products and handovers here.' }}</p>
+<h2>iPhone</h2>
+<ol>
+<li>{{ 'افتح رابط التطبيق بـSafari.' if lang=='ar' else 'Open the app link in Safari.' }}</li>
+<li>{{ 'من المشاركة اختار إضافة إلى الشاشة الرئيسية.' if lang=='ar' else 'Use Share → Add to Home Screen.' }}</li>
+<li>{{ 'فعّل فتح كتطبيق ويب إذا ظهر الخيار، واضغط إضافة.' if lang=='ar' else 'Turn on Open as Web App if offered, then tap Add.' }}</li>
+</ol>
+<p>{{ 'بتحتاج اتصال بسيرفر التطبيق. الداتا ما بتنحفظ عالتليفون.' if lang=='ar' else 'The app needs a connection to its server. Operational data is not saved on this phone.' }}</p>
+<p><a href="{{ url_for('main.home',lang=lang) }}">{{ 'رجوع' if lang=='ar' else 'Back to workspace' }}</a></p>
+</section>{% endblock %}
